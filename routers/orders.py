@@ -3,6 +3,8 @@ from decimal import Decimal
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select, func
+from sqlalchemy.orm import selectinload
+
 
 from databases.connection import get_db
 from databases.models import MenuItem, Modifier, Order, OrderItem
@@ -94,9 +96,17 @@ async def create_order(payload: OrderCreate, db: AsyncSession = Depends(get_db))
     )
     db.add(new_order)
     await db.commit()
-    await db.refresh(new_order)
 
-    serialized = serialize_order(new_order)
+    # Явно подгружаем items и их menu_item для async SQLAlchemy, чтобы не ловить MissingGreenlet
+    stmt = (
+        select(Order)
+        .options(selectinload(Order.items).selectinload(OrderItem.menu_item))
+        .where(Order.id == new_order.id)
+    )
+    result = await db.execute(stmt)
+    loaded_order = result.scalar_one()
+
+    serialized = serialize_order(loaded_order)
     await manager.broadcast_all({"event": "order_created", "order": serialized})
     return serialized
 
