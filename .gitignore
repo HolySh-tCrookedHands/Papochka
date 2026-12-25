@@ -1,2 +1,9 @@
 ./databases/db/data
 ./databases/db/run
+
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+EOF
